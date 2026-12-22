@@ -3,6 +3,10 @@ modded class PlayerBase
 	protected float m_ZenDirtyDirtiness;
 	protected bool m_ZenDirtyFliesActive;
 
+	#ifdef TerjeMedicine
+	protected bool m_ZenDirtyTerjeHandsDisinfected;
+	#endif
+
 	protected ref Timer m_ZenDirtyFliesCheckTimer;
 	protected ref Timer m_ZenDirtyFliesStopTimer;
 
@@ -17,6 +21,10 @@ modded class PlayerBase
 	{
 		RegisterNetSyncVariableFloat("m_ZenDirtyDirtiness", 0.0, ZEN_DIRTY_MAX, 1);
 		RegisterNetSyncVariableBool("m_ZenDirtyFliesActive");
+
+		#ifdef TerjeMedicine
+		RegisterNetSyncVariableBool("m_ZenDirtyTerjeHandsDisinfected");
+		#endif
 	}
 
 	float ZenDirty_GetDirtiness()
@@ -240,6 +248,24 @@ modded class PlayerBase
 		ZenDirty_UpdateClientFlies();
 		ZenDirty_RefreshHandsVisual();
 	}
+
+	#ifdef TerjeMedicine
+	override void OnTerjeStatsChanged()
+	{
+		super.OnTerjeStatsChanged();
+
+		if (!g_Game || !g_Game.IsServer() || !GetTerjeStats())
+			return;
+
+		// Terje sends medical stats only to the owner; share this visual flag with all clients.
+		bool handsDisinfected = GetTerjeStats().GetDisinfected();
+		if (m_ZenDirtyTerjeHandsDisinfected == handsDisinfected)
+			return;
+
+		m_ZenDirtyTerjeHandsDisinfected = handsDisinfected;
+		SetSynchDirty();
+	}
+	#endif
 
 	override void OnPlayerLoaded()
 	{
@@ -482,6 +508,14 @@ modded class PlayerBase
 		// Vanilla bloody hands always take priority.
 		if (HasBloodyHands())
 			return;
+
+		#ifdef TerjeMedicine
+		if (m_ZenDirtyTerjeHandsDisinfected)
+		{
+			ZenDirty_RestoreNormalHandsMaterial(handsPlaceholder);
+			return;
+		}
+		#endif
 
 		ZenDirtyConfig config = GetZenDirtyConfig();
 

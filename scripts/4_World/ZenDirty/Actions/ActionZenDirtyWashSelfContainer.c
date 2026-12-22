@@ -204,11 +204,29 @@ class ActionZenDirtyWashSelfContainer : ActionContinuousBase
 
 		quantityUsed = Math.Min(quantityUsed, availableWater);
 
+		// Read the water temperature before emptying the container can reset it.
+		bool usesWarmWater = item.GetTemperature() >= GameConstants.STATE_HOT_LVL_ONE;
+
 		item.AddQuantity(-quantityUsed, false);
 
-		action_data.m_Player.ZenDirty_CleanAmount(dirtinessCleaned, true);
+		action_data.m_Player.ZenDirty_CleanAmount(dirtinessCleaned, !usesWarmWater);
 
 		if (completed)
+		{
 			action_data.m_Player.ZenDirty_ClearBloodyHands();
+
+			#ifdef TerjeMedicine
+			if (usesWarmWater && action_data.m_Player.GetTerjeStats())
+			{
+				int activeAntidepressantLevel;
+				float activeAntidepressantSeconds;
+				action_data.m_Player.GetTerjeStats().GetAntidepresant(activeAntidepressantLevel, activeAntidepressantSeconds);
+
+				// Refresh level 1 to at least 15 minutes without downgrading stronger medication.
+				if (activeAntidepressantLevel <= 1 || activeAntidepressantSeconds <= 0.0)
+					action_data.m_Player.GetTerjeStats().SetAntidepresant(1, Math.Max(activeAntidepressantSeconds, 900.0));
+			}
+			#endif
+		}
 	}
 }
